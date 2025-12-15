@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Graph - Fashion BI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-100">
+    <div class="flex h-screen">
+        <!-- Sidebar -->
+        <aside class="w-64 bg-gradient-to-b from-blue-900 to-blue-800 text-white">
+            <div class="p-6">
+                <h1 class="text-2xl font-bold flex items-center">
+                    <i class="fas fa-chart-line mr-2"></i>
+                    Fashion BI
+                </h1>
+                <p class="text-xs text-blue-200 mt-1">Market Basket Analysis</p>
+            </div>
+            
+            <nav class="mt-6">
+                <a href="/" class="flex items-center px-6 py-3 hover:bg-blue-700 transition">
+                    <i class="fas fa-layer-group mr-3"></i>
+                    Bundling Analysis
+                </a>
+                <a href="/network" class="flex items-center px-6 py-3 bg-blue-700 border-l-4 border-white">
+                    <i class="fas fa-project-diagram mr-3"></i>
+                    Network Graph
+                </a>
+                <!-- <a href="#" class="flex items-center px-6 py-3 hover:bg-blue-700 transition">
+                    <i class="fas fa-chart-bar mr-3"></i>
+                    Sales Trends
+                </a> -->
+                <a href="/recommend" class="flex items-center px-6 py-3 hover:bg-blue-700 transition">
+        <i class="fas fa-lightbulb mr-3"></i>
+        Recommendations
+    </a>
+                <a href="/visualizations" class="flex items-center px-6 py-3 hover:bg-blue-700 transition">
+        <i class="fas fa-chart-pie mr-3"></i>
+        Advanced Viz
+    </a>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto">
+            <!-- Header -->
+            <header class="bg-white shadow-sm border-b">
+                <div class="px-6 py-4 flex justify-between items-center">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-800">Product Association Network</h2>
+                        <p class="text-sm text-gray-600">Visualisasi relasi antar produk berdasarkan association rules</p>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <button onclick="resetZoom()" class="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 text-sm">
+                            <i class="fas fa-search-minus mr-2"></i>Reset Zoom
+                        </button>
+                        <button onclick="exportSVG()" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm">
+                            <i class="fas fa-download mr-2"></i>Export SVG
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <div class="p-6 space-y-6">
+                <!-- Controls -->
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                        <i class="fas fa-sliders-h mr-2 text-blue-600"></i>
+                        Graph Controls
+                    </h3>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <!-- Min Confidence -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                Min Confidence: <span id="minConfValue" class="text-blue-600 font-bold">0.70</span>
+                            </label>
+                            <input type="range" id="minConfRange" min="0.5" max="1" step="0.05" value="0.7"
+                                class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                        </div>
+
+                        <!-- Min Lift -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                Min Lift: <span id="minLiftValue" class="text-purple-600 font-bold">1.0</span>
+                            </label>
+                            <input type="range" id="minLiftRange" min="1" max="3" step="0.1" value="1"
+                                class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-purple-600">
+                        </div>
+
+                        <!-- Max Nodes -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                Max Nodes: <span id="maxNodesValue" class="text-orange-600 font-bold">20</span>
+                            </label>
+                            <input type="range" id="maxNodesRange" min="10" max="50" step="5" value="20"
+                                class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-orange-600">
+                        </div>
+
+                        <!-- Apply Button -->
+                        <div class="flex items-end">
+                            <button onclick="updateGraph()" class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                                <i class="fas fa-sync-alt mr-2"></i>Apply Filters
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Graph Statistics -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-lg shadow p-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-600">Total Nodes</p>
+                                <p class="text-2xl font-bold text-blue-600" id="totalNodes">-</p>
+                            </div>
+                            <i class="fas fa-circle text-3xl text-blue-200"></i>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow p-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-600">Total Edges</p>
+                                <p class="text-2xl font-bold text-green-600" id="totalEdges">-</p>
+                            </div>
+                            <i class="fas fa-project-diagram text-3xl text-green-200"></i>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow p-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-600">Avg Connections</p>
+                                <p class="text-2xl font-bold text-purple-600" id="avgConnections">-</p>
+                            </div>
+                            <i class="fas fa-link text-3xl text-purple-200"></i>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow p-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-600">Network Density</p>
+                                <p class="text-2xl font-bold text-orange-600" id="networkDensity">-</p>
+                            </div>
+                            <i class="fas fa-chart-network text-3xl text-orange-200"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Network Graph Container -->
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-semibold text-gray-800 flex items-center">
+                            <i class="fas fa-project-diagram mr-2 text-blue-600"></i>
+                            Interactive Network Graph
+                        </h3>
+                        <div class="text-sm text-gray-600">
+                            <i class="fas fa-info-circle mr-1"></i>
+                            Drag nodes • Scroll to zoom • Hover for details
+                        </div>
+                    </div>
+                    
+                    <div id="network" class="border border-gray-200 rounded-lg" style="width: 100%; height: 600px; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);"></div>
+                </div>
+
+                <!-- Legend -->
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Legend</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <p class="font-semibold text-sm text-gray-700 mb-2">Node Size</p>
+                            <div class="flex items-center space-x-4">
+                                <div class="flex items-center">
+                                    <div class="w-8 h-8 rounded-full bg-blue-500"></div>
+                                    <span class="ml-2 text-sm">High frequency</span>
+                                </div>
+                                <div class="flex items-center">
+                                    <div class="w-4 h-4 rounded-full bg-blue-500"></div>
+                                    <span class="ml-2 text-sm">Low frequency</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <p class="font-semibold text-sm text-gray-700 mb-2">Edge Width</p>
+                            <div class="flex items-center space-x-4">
+                                <div class="flex items-center">
+                                    <div class="w-16 h-1 bg-gray-700"></div>
+                                    <span class="ml-2 text-sm">Strong association (lift > 1.5)</span>
+                                </div>
+                                <div class="flex items-center">
+                                    <div class="w-16 h-0.5 bg-gray-400"></div>
+                                    <span class="ml-2 text-sm">Weak association (lift ≤ 1.5)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Selected Node Info -->
+                <div id="nodeInfo" class="bg-white rounded-xl shadow-lg p-6 hidden">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Selected Product</h3>
+                    <div id="nodeDetails"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        let svg, g, simulation;
+        let width, height;
+        let allRulesData = [];
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            initGraph();
+            loadGraphData();
+            
+            // Event listeners for controls
+            document.getElementById('minConfRange').addEventListener('input', (e) => {
+                document.getElementById('minConfValue').textContent = parseFloat(e.target.value).toFixed(2);
+            });
+            
+            document.getElementById('minLiftRange').addEventListener('input', (e) => {
+                document.getElementById('minLiftValue').textContent = parseFloat(e.target.value).toFixed(1);
+            });
+            
+            document.getElementById('maxNodesRange').addEventListener('input', (e) => {
+                document.getElementById('maxNodesValue').textContent = e.target.value;
+            });
+        });
+
+        function initGraph() {
+            const container = document.getElementById('network');
+            width = container.clientWidth;
+            height = container.clientHeight;
+
+            svg = d3.select('#network')
+                .append('svg')
+                .attr('width', width)
+                .attr('height', height);
+
+            // Add zoom behavior
+            const zoom = d3.zoom()
+                .scaleExtent([0.5, 5])
+                .on('zoom', (event) => {
+                    g.attr('transform', event.transform);
+                });
+
+            svg.call(zoom);
+
+            g = svg.append('g');
+
+            // Add arrow marker for directed edges
+            svg.append('defs').append('marker')
+                .attr('id', 'arrowhead')
+                .attr('viewBox', '-0 -5 10 10')
+                .attr('refX', 20)
+                .attr('refY', 0)
+                .attr('orient', 'auto')
+                .attr('markerWidth', 8)
+                .attr('markerHeight', 8)
+                .append('svg:path')
+                .attr('d', 'M 0,-5 L 10 ,0 L 0,5')
+                .attr('fill', '#999');
+        }
+
+        async function loadGraphData() {
+            try {
+                const response = await fetch('/api/bundling/?confidence=0.5&liftMin=1');
+                allRulesData = await response.json();
+                updateGraph();
+            } catch (error) {
+                console.error('Error loading graph data:', error);
+            }
+        }
+
+        function updateGraph() {
+            const minConf = parseFloat(document.getElementById('minConfRange').value);
+            const minLift = parseFloat(document.getElementById('minLiftRange').value);
+            const maxNodes = parseInt(document.getElementById('maxNodesRange').value);
+
+            // Filter rules
+            const filteredRules = allRulesData.filter(r => 
+                r.confidence >= minConf && r.lift >= minLift
+            );
+
+            // Build graph data
+            const graphData = buildGraphData(filteredRules, maxNodes);
+            
+            // Update statistics
+            updateStatistics(graphData);
+            
+            // Render graph
+            renderGraph(graphData);
+        }
+
+        function buildGraphData(rules, maxNodes) {
+            const nodeMap = new Map();
+            const edges = [];
+
+            // Build nodes and edges
+            rules.forEach(rule => {
+                // Add antecedents
+                rule.antecedents.forEach(product => {
+                    if (!nodeMap.has(product)) {
+                        nodeMap.set(product, { id: product, frequency: 0, connections: [] });
+                    }
+                    nodeMap.get(product).frequency += 1;
+                });
+
+                // Add consequents
+                rule.consequents.forEach(product => {
+                    if (!nodeMap.has(product)) {
+                        nodeMap.set(product, { id: product, frequency: 0, connections: [] });
+                    }
+                    nodeMap.get(product).frequency += 1;
+                });
+
+                // Create edges
+                rule.antecedents.forEach(source => {
+                    rule.consequents.forEach(target => {
+                        edges.push({
+                            source: source,
+                            target: target,
+                            confidence: rule.confidence,
+                            lift: rule.lift,
+                            support: rule.support
+                        });
+                        
+                        nodeMap.get(source).connections.push(target);
+                        nodeMap.get(target).connections.push(source);
+                    });
+                });
+            });
+
+            // Sort nodes by frequency and limit
+            const nodes = Array.from(nodeMap.values())
+                .sort((a, b) => b.frequency - a.frequency)
+                .slice(0, maxNodes);
+
+            const nodeIds = new Set(nodes.map(n => n.id));
+
+            // Filter edges to only include nodes in the graph
+            const filteredEdges = edges.filter(e => 
+                nodeIds.has(e.source) && nodeIds.has(e.target)
+            );
+
+            return { nodes, links: filteredEdges };
+        }
+
+        function updateStatistics(graphData) {
+            document.getElementById('totalNodes').textContent = graphData.nodes.length;
+            document.getElementById('totalEdges').textContent = graphData.links.length;
+            
+            const avgConn = graphData.nodes.length > 0 
+                ? (graphData.links.length * 2 / graphData.nodes.length).toFixed(1)
+                : '0';
+            document.getElementById('avgConnections').textContent = avgConn;
+            
+            const maxPossibleEdges = graphData.nodes.length * (graphData.nodes.length - 1);
+            const density = maxPossibleEdges > 0 
+                ? ((graphData.links.length / maxPossibleEdges) * 100).toFixed(1) + '%'
+                : '0%';
+            document.getElementById('networkDensity').textContent = density;
+        }
+
+        function renderGraph(graphData) {
+            // Clear previous graph
+            g.selectAll('*').remove();
+
+            // Create force simulation
+            simulation = d3.forceSimulation(graphData.nodes)
+                .force('link', d3.forceLink(graphData.links).id(d => d.id).distance(100))
+                .force('charge', d3.forceManyBody().strength(-300))
+                .force('center', d3.forceCenter(width / 2, height / 2))
+                .force('collision', d3.forceCollide().radius(30));
+
+            // Draw links
+            const link = g.append('g')
+                .selectAll('line')
+                .data(graphData.links)
+                .enter()
+                .append('line')
+                .attr('stroke', '#999')
+                .attr('stroke-opacity', 0.6)
+                .attr('stroke-width', d => Math.min(d.lift * 2, 5))
+                .attr('marker-end', 'url(#arrowhead)');
+
+            // Draw nodes
+            const node = g.append('g')
+                .selectAll('g')
+                .data(graphData.nodes)
+                .enter()
+                .append('g')
+                .call(d3.drag()
+                    .on('start', dragstarted)
+                    .on('drag', dragged)
+                    .on('end', dragended));
+
+            // Node circles
+            node.append('circle')
+                .attr('r', d => 5 + Math.sqrt(d.frequency) * 3)
+                .attr('fill', d => d3.interpolateBlues(Math.min(d.frequency / 10, 1)))
+                .attr('stroke', '#fff')
+                .attr('stroke-width', 2)
+                .on('mouseover', showTooltip)
+                .on('mouseout', hideTooltip)
+                .on('click', showNodeInfo);
+
+            // Node labels
+            node.append('text')
+                .text(d => d.id)
+                .attr('font-size', '10px')
+                .attr('dx', 12)
+                .attr('dy', 4)
+                .attr('fill', '#333');
+
+            // Update positions on each tick
+            simulation.on('tick', () => {
+                link
+                    .attr('x1', d => d.source.x)
+                    .attr('y1', d => d.source.y)
+                    .attr('x2', d => d.target.x)
+                    .attr('y2', d => d.target.y);
+
+                node.attr('transform', d => `translate(${d.x},${d.y})`);
+            });
+        }
+
+        // Drag functions
+        function dragstarted(event, d) {
+            if (!event.active) simulation.alphaTarget(0.3).restart();
+            d.fx = d.x;
+            d.fy = d.y;
+        }
+
+        function dragged(event, d) {
+            d.fx = event.x;
+            d.fy = event.y;
+        }
+
+        function dragended(event, d) {
+            if (!event.active) simulation.alphaTarget(0);
+            d.fx = null;
+            d.fy = null;
+        }
+
+        // Tooltip
+        function showTooltip(event, d) {
+            const tooltip = d3.select('body').append('div')
+                .attr('class', 'tooltip')
+                .style('position', 'absolute')
+                .style('background', 'rgba(0,0,0,0.8)')
+                .style('color', 'white')
+                .style('padding', '8px 12px')
+                .style('border-radius', '4px')
+                .style('font-size', '12px')
+                .style('pointer-events', 'none')
+                .style('z-index', '1000')
+                .html(`
+                    <strong>${d.id}</strong><br>
+                    Frequency: ${d.frequency}<br>
+                    Connections: ${new Set(d.connections).size}
+                `)
+                .style('left', (event.pageX + 10) + 'px')
+                .style('top', (event.pageY - 10) + 'px');
+        }
+
+        function hideTooltip() {
+            d3.selectAll('.tooltip').remove();
+        }
+
+        function showNodeInfo(event, d) {
+            const nodeInfo = document.getElementById('nodeInfo');
+            const nodeDetails = document.getElementById('nodeDetails');
+            
+            nodeInfo.classList.remove('hidden');
+            
+            const uniqueConnections = new Set(d.connections);
+            
+            nodeDetails.innerHTML = `
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between p-3 bg-blue-50 rounded">
+                        <span class="font-semibold text-gray-700">Product Name:</span>
+                        <span class="text-blue-600 font-bold">${d.id}</span>
+                    </div>
+                    <div class="flex items-center justify-between p-3 bg-green-50 rounded">
+                        <span class="font-semibold text-gray-700">Frequency in Rules:</span>
+                        <span class="text-green-600 font-bold">${d.frequency}</span>
+                    </div>
+                    <div class="flex items-center justify-between p-3 bg-purple-50 rounded">
+                        <span class="font-semibold text-gray-700">Total Connections:</span>
+                        <span class="text-purple-600 font-bold">${uniqueConnections.size}</span>
+                    </div>
+                    <div class="mt-4">
+                        <p class="font-semibold text-gray-700 mb-2">Connected Products:</p>
+                        <div class="flex flex-wrap gap-2">
+                            ${Array.from(uniqueConnections).slice(0, 10).map(c => 
+                                `<span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs">${c}</span>`
+                            ).join('')}
+                            ${uniqueConnections.size > 10 ? `<span class="text-xs text-gray-500">+${uniqueConnections.size - 10} more</span>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function resetZoom() {
+            svg.transition().duration(750).call(
+                d3.zoom().transform,
+                d3.zoomIdentity
+            );
+        }
+
+        function exportSVG() {
+            const svgData = svg.node().outerHTML;
+            const blob = new Blob([svgData], { type: 'image/svg+xml' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'network-graph.svg';
+            link.click();
+        }
+    </script>
+</body>
+</html>

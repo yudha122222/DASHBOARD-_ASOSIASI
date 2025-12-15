@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Visualizations - Fashion BI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-100">
+    <div class="flex h-screen">
+        <!-- Sidebar -->
+        <aside class="w-64 bg-gradient-to-b from-blue-900 to-blue-800 text-white">
+            <div class="p-6">
+                <h1 class="text-2xl font-bold flex items-center">
+                    <i class="fas fa-chart-line mr-2"></i>
+                    Fashion BI
+                </h1>
+                <p class="text-xs text-blue-200 mt-1">Market Basket Analysis</p>
+            </div>
+            
+            <nav class="mt-6">
+                <a href="/" class="flex items-center px-6 py-3 hover:bg-blue-700 transition">
+                    <i class="fas fa-layer-group mr-3"></i>
+                    Bundling Analysis
+                </a>
+                <a href="/network" class="flex items-center px-6 py-3 hover:bg-blue-700 transition">
+                    <i class="fas fa-project-diagram mr-3"></i>
+                    Network Graph
+                </a>
+                <a href="/recommend" class="flex items-center px-6 py-3 hover:bg-blue-700 transition">
+                    <i class="fas fa-lightbulb mr-3"></i>
+                    Recommendations
+                </a>
+                <a href="/visualizations" class="flex items-center px-6 py-3 bg-blue-700 border-l-4 border-white">
+                    <i class="fas fa-chart-pie mr-3"></i>
+                    Advanced Viz
+                </a>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto">
+            <!-- Header -->
+            <header class="bg-white shadow-sm border-b">
+                <div class="px-6 py-4">
+                    <h2 class="text-2xl font-bold text-gray-800">Advanced Visualizations</h2>
+                    <p class="text-sm text-gray-600">Comprehensive visual analytics for product associations</p>
+                </div>
+            </header>
+
+            <div class="p-6 space-y-6">
+                <!-- Heatmap -->
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-semibold text-gray-800 flex items-center">
+                            <i class="fas fa-fire mr-2 text-orange-600"></i>
+                            Product Association Heatmap
+                        </h3>
+                        <div class="flex space-x-2">
+                            <select id="heatmapMetric" class="px-3 py-1 border border-gray-300 rounded text-sm">
+                                <option value="confidence">Confidence</option>
+                                <option value="lift">Lift</option>
+                                <option value="support">Support</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="heatmap" style="width: 100%; height: 500px; overflow: auto;"></div>
+                </div>
+
+                <!-- Charts Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Chord Diagram -->
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                            <i class="fas fa-circle-notch mr-2 text-purple-600"></i>
+                            Product Relationship Chord
+                        </h3>
+                        <div id="chordDiagram" style="width: 100%; height: 400px;"></div>
+                    </div>
+
+                    <!-- Bubble Chart -->
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                            <i class="fas fa-circle mr-2 text-blue-600"></i>
+                            Confidence vs Lift Bubble Chart
+                        </h3>
+                        <canvas id="bubbleChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- More Charts -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Scatter Plot -->
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                            <i class="fas fa-chart-scatter mr-2 text-green-600"></i>
+                            Support vs Confidence Scatter
+                        </h3>
+                        <canvas id="scatterChart"></canvas>
+                    </div>
+
+                    <!-- Radar Chart -->
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                            <i class="fas fa-chart-area mr-2 text-red-600"></i>
+                            Top Products Metrics Radar
+                        </h3>
+                        <canvas id="radarChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Sankey Diagram -->
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                        <i class="fas fa-stream mr-2 text-teal-600"></i>
+                        Product Flow Sankey Diagram
+                    </h3>
+                    <div id="sankeyDiagram" style="width: 100%; height: 500px;"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        let rulesData = [];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            
+            document.getElementById('heatmapMetric').addEventListener('change', () => {
+                renderHeatmap(rulesData);
+            });
+        });
+
+        async function loadData() {
+            try {
+                const response = await fetch('/api/bundling/?confidence=0.6&liftMin=1');
+                rulesData = await response.json();
+                
+                renderAllVisualizations();
+            } catch (error) {
+                console.error('Error loading data:', error);
+            }
+        }
+
+        function renderAllVisualizations() {
+            renderHeatmap(rulesData);
+            renderChordDiagram(rulesData);
+            renderBubbleChart(rulesData);
+            renderScatterChart(rulesData);
+            renderRadarChart(rulesData);
+            renderSankeyDiagram(rulesData);
+        }
+
+        function renderHeatmap(data) {
+            const metric = document.getElementById('heatmapMetric').value;
+            const container = document.getElementById('heatmap');
+            
+            // Get unique products
+            const products = new Set();
+            data.forEach(r => {
+                r.antecedents.forEach(p => products.add(p));
+                r.consequents.forEach(p => products.add(p));
+            });
+            
+            const productList = Array.from(products).slice(0, 15); // Limit to 15 for readability
+            
+            // Create matrix
+            const matrix = productList.map(() => productList.map(() => 0));
+            
+            data.forEach(rule => {
+                rule.antecedents.forEach(ant => {
+                    rule.consequents.forEach(cons => {
+                        const i = productList.indexOf(ant);
+                        const j = productList.indexOf(cons);
+                        if (i >= 0 && j >= 0) {
+                            matrix[i][j] = Math.max(matrix[i][j], rule[metric]);
+                        }
+                    });
+                });
+            });
+            
+            // Render heatmap
+            const cellSize = 40;
+            const width = productList.length * cellSize + 150;
+            const height = productList.length * cellSize + 100;
+            
+            container.innerHTML = '';
+            
+            const svg = d3.select('#heatmap')
+                .append('svg')
+                .attr('width', width)
+                .attr('height', height);
+            
+            const colorScale = d3.scaleSequential(d3.interpolateRdYlGn)
+                .domain([0, d3.max(matrix.flat())]);
+            
+            // Cells
+            productList.forEach((rowProd, i) => {
+                productList.forEach((colProd, j) => {
+                    svg.append('rect')
+                        .attr('x', 100 + j * cellSize)
+                        .attr('y', 50 + i * cellSize)
+                        .attr('width', cellSize - 1)
+                        .attr('height', cellSize - 1)
+                        .attr('fill', matrix[i][j] > 0 ? colorScale(matrix[i][j]) : '#f5f5f5')
+                        .append('title')
+                        .text(`${rowProd} → ${colProd}: ${matrix[i][j].toFixed(2)}`);
+                });
+            });
+            
+            // Row labels
+            productList.forEach((prod, i) => {
+                svg.append('text')
+                    .attr('x', 95)
+                    .attr('y', 50 + i * cellSize + cellSize / 2)
+                    .attr('text-anchor', 'end')
+                    .attr('font-size', '10px')
+                    .text(prod);
+            });
+            
+            // Column labels
+            productList.forEach((prod, i) => {
+                svg.append('text')
+                    .attr('x', 100 + i * cellSize + cellSize / 2)
+                    .attr('y', 40)
+                    .attr('text-anchor', 'middle')
+                    .attr('font-size', '10px')
+                    .attr('transform', `rotate(-45, ${100 + i * cellSize + cellSize / 2}, 40)`)
+                    .text(prod);
+            });
+        }
+
+        function renderChordDiagram(data) {
+            const container = document.getElementById('chordDiagram');
+            const width = container.clientWidth;
+            const height = 400;
+            const outerRadius = Math.min(width, height) * 0.4;
+            
+            container.innerHTML = '';
+            
+            // Get top products
+            const productFreq = {};
+            data.forEach(r => {
+                r.antecedents.forEach(p => productFreq[p] = (productFreq[p] || 0) + 1);
+                r.consequents.forEach(p => productFreq[p] = (productFreq[p] || 0) + 1);
+            });
+            
+            const topProducts = Object.entries(productFreq)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 8)
+                .map(([p]) => p);
+            
+            // Build matrix
+            const matrix = topProducts.map(() => topProducts.map(() => 0));
+            
+            data.forEach(rule => {
+                rule.antecedents.forEach(ant => {
+                    rule.consequents.forEach(cons => {
+                        const i = topProducts.indexOf(ant);
+                        const j = topProducts.indexOf(cons);
+                        if (i >= 0 && j >= 0) {
+                            matrix[i][j] += rule.lift;
+                        }
+                    });
+                });
+            });
+            
+            // Create chord diagram
+            const svg = d3.select('#chordDiagram')
+                .append('svg')
+                .attr('width', width)
+                .attr('height', height)
+                .append('g')
+                .attr('transform', `translate(${width / 2}, ${height / 2})`);
+            
+            const chord = d3.chord()
+                .padAngle(0.05)
+                .sortSubgroups(d3.descending);
+            
+            const arc = d3.arc()
+                .innerRadius(outerRadius - 30)
+                .outerRadius(outerRadius);
+            
+            const ribbon = d3.ribbon()
+                .radius(outerRadius - 30);
+            
+            const color = d3.scaleOrdinal(d3.schemeCategory10);
+            
+            const chords = chord(matrix);
+            
+            // Draw arcs
+            svg.append('g')
+                .selectAll('path')
+                .data(chords.groups)
+                .enter()
+                .append('path')
+                .attr('fill', (d, i) => color(i))
+                .attr('d', arc);
+            
+            // Draw ribbons
+            svg.append('g')
+                .selectAll('path')
+                .data(chords)
+                .enter()
+                .append('path')
+                .attr('d', ribbon)
+                .attr('fill', d => color(d.source.index))
+                .attr('opacity', 0.7);
+            
+            // Labels
+            svg.append('g')
+                .selectAll('text')
+                .data(chords.groups)
+                .enter()
+                .append('text')
+                .each(d => { d.angle = (d.startAngle + d.endAngle) / 2; })
+                .attr('dy', '.35em')
+                .attr('transform', d => `
+                    rotate(${(d.angle * 180 / Math.PI - 90)})
+                    translate(${outerRadius + 10})
+                    ${d.angle > Math.PI ? 'rotate(180)' : ''}
+                `)
+                .attr('text-anchor', d => d.angle > Math.PI ? 'end' : 'start')
+                .attr('font-size', '10px')
+                .text((d, i) => topProducts[i]);
+        }
+
+        function renderBubbleChart(data) {
+            const ctx = document.getElementById('bubbleChart').getContext('2d');
+            
+            new Chart(ctx, {
+                type: 'bubble',
+                data: {
+                    datasets: [{
+                        label: 'Association Rules',
+                        data: data.slice(0, 50).map(r => ({
+                            x: r.confidence * 100,
+                            y: r.lift,
+                            r: r.support * 500
+                        })),
+                        backgroundColor: 'rgba(59, 130, 246, 0.5)',
+                        borderColor: 'rgb(59, 130, 246)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        x: { title: { display: true, text: 'Confidence (%)' } },
+                        y: { title: { display: true, text: 'Lift' }, beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        function renderScatterChart(data) {
+            const ctx = document.getElementById('scatterChart').getContext('2d');
+            
+            new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: 'High Lift (>1.5)',
+                        data: data.filter(r => r.lift > 1.5).map(r => ({
+                            x: r.support * 100,
+                            y: r.confidence * 100
+                        })),
+                        backgroundColor: 'rgba(34, 197, 94, 0.6)',
+                        borderColor: 'rgb(34, 197, 94)'
+                    }, {
+                        label: 'Low Lift (≤1.5)',
+                        data: data.filter(r => r.lift <= 1.5).map(r => ({
+                            x: r.support * 100,
+                            y: r.confidence * 100
+                        })),
+                        backgroundColor: 'rgba(239, 68, 68, 0.6)',
+                        borderColor: 'rgb(239, 68, 68)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        x: { title: { display: true, text: 'Support (%)' } },
+                        y: { title: { display: true, text: 'Confidence (%)' } }
+                    }
+                }
+            });
+        }
+
+        function renderRadarChart(data) {
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            
+            // Get top 5 rules
+            const topRules = data.slice(0, 5);
+            
+            new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['Confidence', 'Lift', 'Support', 'Ant. Support', 'Cons. Support'],
+                    datasets: topRules.map((rule, i) => ({
+                        label: `${rule.antecedents[0]} → ${rule.consequents[0]}`,
+                        data: [
+                            rule.confidence * 100,
+                            rule.lift * 20,
+                            rule.support * 100,
+                            rule.antecedent_support * 100,
+                            rule.consequent_support * 100
+                        ],
+                        borderColor: `hsl(${i * 360 / 5}, 70%, 50%)`,
+                        backgroundColor: `hsla(${i * 360 / 5}, 70%, 50%, 0.2)`
+                    }))
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        r: { beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        function renderSankeyDiagram(data) {
+            const container = document.getElementById('sankeyDiagram');
+            const width = container.clientWidth;
+            const height = 500;
+            const margin = { top: 20, right: 150, bottom: 20, left: 150 };
+            
+            container.innerHTML = '';
+            
+            // Build nodes and links
+            const nodeMap = new Map();
+            const links = [];
+            
+            // Get top rules for clarity
+            const topRules = data.slice(0, 20);
+            
+            topRules.forEach(rule => {
+                rule.antecedents.forEach(ant => {
+                    if (!nodeMap.has(ant)) {
+                        nodeMap.set(ant, { id: ant, type: 'source' });
+                    }
+                });
+                
+                rule.consequents.forEach(cons => {
+                    if (!nodeMap.has(cons)) {
+                        nodeMap.set(cons, { id: cons, type: 'target' });
+                    }
+                });
+                
+                // Create links
+                rule.antecedents.forEach(ant => {
+                    rule.consequents.forEach(cons => {
+                        links.push({
+                            source: ant,
+                            target: cons,
+                            value: rule.support * 100
+                        });
+                    });
+                });
+            });
+            
+            // Separate source and target nodes
+            const sourceNodes = Array.from(nodeMap.values())
+                .filter(n => topRules.some(r => r.antecedents.includes(n.id)))
+                .slice(0, 10);
+                
+            const targetNodes = Array.from(nodeMap.values())
+                .filter(n => topRules.some(r => r.consequents.includes(n.id)))
+                .slice(0, 10);
+            
+            // Create SVG
+            const svg = d3.select('#sankeyDiagram')
+                .append('svg')
+                .attr('width', width)
+                .attr('height', height);
+            
+            const g = svg.append('g')
+                .attr('transform', `translate(${margin.left}, ${margin.top})`);
+            
+            const innerWidth = width - margin.left - margin.right;
+            const innerHeight = height - margin.top - margin.bottom;
+            
+            // Position nodes
+            const sourceX = 0;
+            const targetX = innerWidth;
+            const nodeHeight = 30;
+            const nodeSpacing = (innerHeight - sourceNodes.length * nodeHeight) / (sourceNodes.length + 1);
+            
+            sourceNodes.forEach((node, i) => {
+                node.x = sourceX;
+                node.y = nodeSpacing + i * (nodeHeight + nodeSpacing);
+                node.width = 20;
+                node.height = nodeHeight;
+            });
+            
+            targetNodes.forEach((node, i) => {
+                node.x = targetX - 20;
+                node.y = nodeSpacing + i * (nodeHeight + nodeSpacing);
+                node.width = 20;
+                node.height = nodeHeight;
+            });
+            
+            // Filter links to only include visible nodes
+            const visibleNodeIds = new Set([...sourceNodes, ...targetNodes].map(n => n.id));
+            const visibleLinks = links.filter(l => 
+                visibleNodeIds.has(l.source) && visibleNodeIds.has(l.target)
+            );
+            
+            // Draw links (flows)
+            const linkColor = d3.scaleSequential(d3.interpolateBlues)
+                .domain([0, d3.max(visibleLinks, l => l.value)]);
+            
+            visibleLinks.forEach(link => {
+                const source = sourceNodes.find(n => n.id === link.source);
+                const target = targetNodes.find(n => n.id === link.target);
+                
+                if (source && target) {
+                    const path = d3.path();
+                    const sourceY = source.y + source.height / 2;
+                    const targetY = target.y + target.height / 2;
+                    const midX = (source.x + source.width + target.x) / 2;
+                    
+                    path.moveTo(source.x + source.width, sourceY);
+                    path.bezierCurveTo(
+                        midX, sourceY,
+                        midX, targetY,
+                        target.x, targetY
+                    );
+                    
+                    g.append('path')
+                        .attr('d', path.toString())
+                        .attr('stroke', linkColor(link.value))
+                        .attr('stroke-width', Math.max(2, link.value / 2))
+                        .attr('fill', 'none')
+                        .attr('opacity', 0.5)
+                        .on('mouseover', function() {
+                            d3.select(this).attr('opacity', 0.8).attr('stroke-width', Math.max(3, link.value / 1.5));
+                        })
+                        .on('mouseout', function() {
+                            d3.select(this).attr('opacity', 0.5).attr('stroke-width', Math.max(2, link.value / 2));
+                        })
+                        .append('title')
+                        .text(`${link.source} → ${link.target}: ${link.value.toFixed(1)}%`);
+                }
+            });
+            
+            // Draw source nodes
+            sourceNodes.forEach(node => {
+                const nodeG = g.append('g')
+                    .attr('transform', `translate(${node.x}, ${node.y})`);
+                
+                nodeG.append('rect')
+                    .attr('width', node.width)
+                    .attr('height', node.height)
+                    .attr('fill', '#3b82f6')
+                    .attr('rx', 3);
+                
+                nodeG.append('text')
+                    .attr('x', -5)
+                    .attr('y', node.height / 2)
+                    .attr('text-anchor', 'end')
+                    .attr('dominant-baseline', 'middle')
+                    .attr('font-size', '11px')
+                    .attr('fill', '#374151')
+                    .text(node.id);
+            });
+            
+            // Draw target nodes
+            targetNodes.forEach(node => {
+                const nodeG = g.append('g')
+                    .attr('transform', `translate(${node.x}, ${node.y})`);
+                
+                nodeG.append('rect')
+                    .attr('width', node.width)
+                    .attr('height', node.height)
+                    .attr('fill', '#10b981')
+                    .attr('rx', 3);
+                
+                nodeG.append('text')
+                    .attr('x', node.width + 5)
+                    .attr('y', node.height / 2)
+                    .attr('text-anchor', 'start')
+                    .attr('dominant-baseline', 'middle')
+                    .attr('font-size', '11px')
+                    .attr('fill', '#374151')
+                    .text(node.id);
+            });
+            
+            // Add labels
+            g.append('text')
+                .attr('x', sourceX)
+                .attr('y', -5)
+                .attr('font-size', '12px')
+                .attr('font-weight', 'bold')
+                .attr('fill', '#3b82f6')
+                .text('Products Purchased');
+            
+            g.append('text')
+                .attr('x', targetX - 20)
+                .attr('y', -5)
+                .attr('text-anchor', 'end')
+                .attr('font-size', '12px')
+                .attr('font-weight', 'bold')
+                .attr('fill', '#10b981')
+                .text('Also Bought');
+        }
+    </script>
+</body>
+</html>
