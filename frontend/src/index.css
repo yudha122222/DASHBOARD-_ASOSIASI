@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply bg-app-bg text-app-text font-sans;
+  }
+}
+
+@layer components {
+  /* Reusable Apple-style card */
+  .apple-card {
+    @apply bg-app-surface rounded-card shadow-card;
+  }
+
+  /* Neumorphic raised element */
+  .neu-card {
+    @apply bg-app-bg rounded-card shadow-neu;
+  }
+
+  /* Segmented-control style button base */
+  .control-pill {
+    @apply px-4 py-2 rounded-pill text-sm font-medium transition-colors;
+  }
+}
